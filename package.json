@@ -1,0 +1,72 @@
+{
+  "name": "@neurologyca/kodec",
+  "version": "5.0.0",
+  "description": "Browser-native affective signal codec — captures face and audio on-device, emits landmarks, blendshapes, head pose and speech as events for the integrator to batch and send to its own backend. Hands and body optional, off by default.",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": {
+    "name": "Neurologyca Technologies Ltd.",
+    "email": "support@neurologyca.com"
+  },
+  "homepage": "https://devlab.neurologyca.com/",
+  "bugs": {
+    "url": "https://devlab.neurologyca.com/",
+    "email": "support@neurologyca.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Neurologyca/kodec-js.git"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "keywords": [
+    "affective-computing",
+    "browser",
+    "on-device",
+    "mediapipe",
+    "face-landmarks",
+    "blendshapes",
+    "head-pose",
+    "rppg",
+    "audio-features",
+    "speech-to-text",
+    "webgpu",
+    "audioworklet"
+  ],
+  "type": "module",
+  "main": "kodec.js",
+  "types": "kodec.d.ts",
+  "exports": {
+    ".": {
+      "types": "./kodec.d.ts",
+      "import": "./kodec.js",
+      "default": "./kodec.js"
+    }
+  },
+  "files": [
+    "kodec.js",
+    "kodec.d.ts",
+    "LICENSE",
+    "README.md",
+    "README.es.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "THIRD-PARTY-NOTICES.md",
+    "docs/README.md",
+    "docs/README.es.md",
+    "docs/SIGNALS.md",
+    "docs/SIGNALS.es.md",
+    "docs/MinSpecs.md",
+    "docs/CAPTURE-SPEC.md",
+    "docs/CAPTURE-SPEC.es.md",
+    "docs/PRIVACY.md",
+    "docs/PRIVACY.es.md"
+  ],
+  "scripts": {
+    "typecheck": "npx -y -p typescript@5.9 tsc --noEmit --strict --lib es2022,dom kodec.d.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
