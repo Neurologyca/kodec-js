@@ -1,5 +1,5 @@
-/*! @neurologyca/kodec 5.0.1 | (c) Neurologyca Technologies Ltd. | SPDX-License-Identifier: LicenseRef-Neurologyca-SDK-1.0 | https://devlab.neurologyca.com/legal/sdk-license/1.0/ */
-export const VERSION = '5.0.1';
+/*! @neurologyca/kodec 5.0.2 | (c) Neurologyca Technologies Ltd. | SPDX-License-Identifier: LicenseRef-Neurologyca-SDK-1.0 | https://devlab.neurologyca.com/legal/sdk-license/1.0/ */
+export const VERSION = '5.0.2';
 
 const VISION_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
 const WASM_URL   = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
@@ -686,7 +686,7 @@ export function cacheKeysFor({ remoteHost, remotePathTemplate, model, revision, 
   const junta = (partes) => partes.map((p, i) => {
     let s = String(p);
     if (i > 0) s = s.replace(/^\/+/, '');
-    if (i < partes.length - 1) s = s.replace(/\/+$/, '');
+    if (i < partes.length - 1) { let fin = s.length; while (fin > 0 && s[fin - 1] === '/') fin--; s = s.slice(0, fin); }
     return s;
   }).join('/');
   const ruta = String(remotePathTemplate).replaceAll('{model}', model)

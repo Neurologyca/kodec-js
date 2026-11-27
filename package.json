@@ -1,6 +1,6 @@
 {
   "name": "@neurologyca/kodec",
-  "version": "5.0.1",
+  "version": "5.0.2",
   "description": "Browser-native affective signal codec — captures face and audio on-device, emits landmarks, blendshapes, head pose and speech as events for the integrator to batch and send to its own backend. Hands and body optional, off by default.",
   "license": "SEE LICENSE IN LICENSE",
   "author": {

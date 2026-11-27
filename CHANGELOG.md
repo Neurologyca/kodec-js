@@ -4,6 +4,16 @@ All notable changes to `@neurologyca/kodec` are documented here. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/).
 
+## [5.0.2] - 2026-11-27
+
+### Fixed
+
+- **`cacheKeysFor()` no longer takes quadratic time on a URL part with many repeated slashes.** It removed the
+  trailing slashes of each part with a regular expression whose cost grows with the square of the number of
+  consecutive `/` followed by another character (about a second for 60 000 of them). It now runs in linear time and
+  builds the same keys. The parts come from the page's own configuration (`modelHost`, the path template, the model
+  name), not from the person using it.
+
 ## [5.0.1] - 2026-11-27
 
 ### Fixed
