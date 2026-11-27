@@ -209,6 +209,18 @@ medidos de cada valor por defecto.
 explícitamente sigue funcionando —quien lo fija está haciendo algo a propósito— y avisa con el coste
 medido.
 
+`'ladder-exhausted'` significa que cargar el modelo de voz mató la pestaña en este dispositivo y este
+origen, y dura entre sesiones. **Una muerte registrada por Kodec 5.0.0 puede ser falsa**: en esa versión,
+leer el estado aprendido mientras el modelo de voz cargaba (`learnedState()`, `capabilities()`,
+`canTranscribe()`, `safeConfiguration()` o `start()` en otra instancia) registraba como muerte la carga todavía en curso.
+5.0.1 lo corrige, pero lo que 5.0.0 ya registró sigue ahí hasta que se llame a `forgetMemoryLimit()`.
+Llámala sólo tras una acción explícita de la persona —nunca al arrancar ni en un reintento automático—:
+borra el registro entero, incluidos el veto de coste de vídeo y los peores casos, y en un dispositivo cuya
+pestaña de verdad muere cargando el modelo, el siguiente intento la vuelve a matar una vez. Límite
+conocido: una pestaña duplicada, una ventana abierta con `opener` y un iframe del mismo origen comparten
+la identidad de la pestaña, así que leer el estado en una mientras otra carga todavía puede registrar una
+muerte falsa.
+
 **Nada está hardcodeado por dispositivo, y ningún veredicto se cachea por marca ni por GPU.** Dos
 ejemplos de por qué importa: las GPU Samsung Xclipse no dan adaptador de WebGPU hoy sólo porque Chrome
 no las ha cualificado todavía — el código que las permite ya está en el `main` de Chromium, y la

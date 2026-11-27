@@ -205,6 +205,17 @@ reasons behind each default.
 `'no-secure-context'`, `'no-capture-route'` or `'dtype-required'`. Passing `device: 'wasm'` explicitly
 still works — a deliberate choice wins — and warns with the measured cost.
 
+`'ladder-exhausted'` means that loading the speech model killed the tab on this device and origin, and
+it lasts across sessions. **A death recorded by Kodec 5.0.0 can be false**: in that version, reading the
+learned state while the speech model was loading (`learnedState()`, `capabilities()`,
+`canTranscribe()`, `safeConfiguration()`, or `start()` on another instance) recorded the load still in progress as a death.
+5.0.1 fixes it, but what 5.0.0 already recorded stays until `forgetMemoryLimit()` is called. Call it only
+after an explicit action by the person — never at start-up and never in an automatic retry: it erases the
+whole record, the video-cost veto and the worst cases included, and on a device whose tab really dies
+loading the model, the next attempt kills it once more. Known limit: a duplicated tab, a window opened
+with `opener` and a same-origin iframe share the tab's identity, so reading the state in one of them while
+another is loading can still record a false death.
+
 **Nothing is hardcoded per device, and no verdict is cached by brand or GPU.** Two examples of why that
 matters: Samsung Xclipse GPUs get no WebGPU adapter today only because Chrome has not qualified them
 yet — the code that allows them is already in Chromium `main`, and the gate that decides is

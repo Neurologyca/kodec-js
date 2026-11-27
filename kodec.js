@@ -1,5 +1,5 @@
-/*! @neurologyca/kodec 5.0.0 | (c) Neurologyca Technologies Ltd. | SPDX-License-Identifier: LicenseRef-Neurologyca-SDK-1.0 | https://devlab.neurologyca.com/legal/sdk-license/1.0/ */
-export const VERSION = '5.0.0';
+/*! @neurologyca/kodec 5.0.1 | (c) Neurologyca Technologies Ltd. | SPDX-License-Identifier: LicenseRef-Neurologyca-SDK-1.0 | https://devlab.neurologyca.com/legal/sdk-license/1.0/ */
+export const VERSION = '5.0.1';
 
 const VISION_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
 const WASM_URL   = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
@@ -1597,6 +1597,7 @@ function leeRegistro() {
                       ? VIEJO(r.intento, 'executor', 'ejecutor') : null,
           empezoEn: num(r.intento.empezoEn),
           id: typeof r.intento.id === 'string' ? r.intento.id : null,
+          carga: typeof r.intento.carga === 'string' ? r.intento.carga : null,
           desde: (r.intento.desde === 'pre-pipeline' || r.intento.desde === 'pre-descarga')
                    ? r.intento.desde : null }
       : null,
@@ -1625,11 +1626,38 @@ function escribeRegistro(r) {
   try { s?.setItem(CLAVE_REGISTRO, JSON.stringify(r)); } catch {   }
 }
 
+const CLAVE_CARGA = Symbol.for('kodec.stt.carga');
+
+let _cargaLocal = null;
+
+function idDeCarga() {
+  const ya = cargaActual();
+  if (ya !== null) return ya;
+  let u = null;
+  try { u = globalThis.crypto?.randomUUID?.() ?? null; } catch { u = null; }
+  const nuevo = u ?? `c${Date.now()}-${Math.random()}`;
+  try {
+      (globalThis)[CLAVE_CARGA] = nuevo;
+    if (  (globalThis)[CLAVE_CARGA] === nuevo) return nuevo;
+  } catch {   }
+  _cargaLocal = nuevo;
+  return nuevo;
+}
+
+function cargaActual() {
+  let v;
+  try { v =   (globalThis)[CLAVE_CARGA]; } catch { v = undefined; }
+  if (typeof v === 'string') return v;
+  return _cargaLocal;
+}
+
 function consolidaRegistro() {
   const r = leeRegistro();
   if (!r) return null;
   if (!r.intento) return r;
   if (r.intento.nonce && r.intento.nonce !== nonceDePestana()) return r;
+  const carga = cargaActual();
+  if (r.intento.carga && carga !== null && r.intento.carga === carga) return r;
   const bruto = r.intento.empezoEn === null ? null : Date.now() - r.intento.empezoEn;
   const vividoMs = (bruto !== null && bruto < 0) ? null : bruto;
   const demasiadoCorto = vividoMs !== null && vividoMs < MINIMO_PARA_CONTAR_MS
@@ -1713,7 +1741,8 @@ export function markAttempt(rung, ctx = {}) {
     modelos: ctx.models ?? null, nonce: nonceDePestana(), salidaLimpia: false,
     artifact: ctx.artifact ?? null,
     executor: ctx.executor ?? null,
-    empezoEn: Date.now() };
+    empezoEn: Date.now(),
+    carga: idDeCarga() };
   if (ctx.reintento) r.reintentoUsado = true;
   escribeRegistro(r);
   ponOyentesDeSalida();

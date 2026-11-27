@@ -4,6 +4,27 @@ All notable changes to `@neurologyca/kodec` are documented here. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/).
 
+## [5.0.1] - 2026-11-27
+
+### Fixed
+
+- **A false memory-ladder death could leave a healthy device without transcription.** Reading the
+  learned state while the speech model was loading — `learnedState()`, `capabilities()`,
+  `canTranscribe()`, `safeConfiguration()`, or `start()` on another instance in the same page —
+  recorded the load still in progress as a death of the tab. The load then finished normally, but the
+  next session reported `'ladder-exhausted'` and did not transcribe again on that device and origin.
+  The attempt now carries the identity of the page load that made it, and an attempt of the current
+  load stays in flight (`attemptInFlight: true`) instead of being recorded. Deaths of an earlier load,
+  including those recorded by 5.0.0, are interpreted as before.
+
+### Changed
+
+- Documentation: a death recorded by 5.0.0 can be false, it is not erased automatically, and
+  `forgetMemoryLimit()` — which erases the whole record, video-cost veto included — belongs behind an
+  explicit action by the person. A duplicated tab, a window opened with `opener` and a same-origin
+  iframe share the tab's identity, so a reading in one while another is loading can still record a
+  false death; this is documented as a known limit.
+
 ## [5.0.0] - 2026-11-19
 
 First public release on npmjs.com. Versions 1.x–4.x were distributed privately; if you are coming

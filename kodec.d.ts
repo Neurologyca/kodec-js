@@ -335,7 +335,20 @@ export function safeConfiguration(ctx?: { models?: object | null }):
   { model?: string; dtype?: string; weightsMb?: number; rung: number; rungs: number;
     degradedByDeath: boolean; exhausted: boolean; retryBecauseLighter: boolean };
 
-/** Forget what this device learned, to retry the best configuration. */
+/**
+ * Forget what this device learned, to retry the best configuration.
+ *
+ * It removes the WHOLE record: the memory-ladder death marks, the video-cost veto and the worst cases
+ * recorded. Put it behind an explicit human action, never in a start-up path or an automatic retry: on
+ * a device whose tab really dies loading the model, the next attempt kills it once more.
+ *
+ * ⚠️ **A death recorded by Kodec 5.0.0 can be false.** In 5.0.0, reading the learned state while the
+ * speech model was loading (`learnedState()`, `capabilities()`, `canTranscribe()`,
+ * `safeConfiguration()`, or `start()` on another instance) recorded the load still in progress as a
+ * death, and the next session reported `'ladder-exhausted'` on a healthy device. Fixed in 5.0.1, but
+ * what 5.0.0 already recorded is not erased automatically: this function, after an explicit action, is
+ * the way out.
+ */
 export function forgetMemoryLimit(): void;
 
 /**
@@ -700,7 +713,12 @@ export function learnedState(): {
   worstDeviceCostMs: number | null;
   /** Whether the one lighter-MediaPipe retry has already been spent. */
   retryUsed: boolean;
-  /** An unconsolidated attempt = a tab death that was never closed. */
+  /**
+   * An attempt to load the speech model that has not been closed. Either this page is loading it right
+   * now (since 5.0.1 a reading during the load leaves the attempt in flight instead of recording it as
+   * a death), or it belongs to another tab, alive or dead. An attempt left by an earlier load of THIS
+   * tab is not in flight: by the time this returns it has been recorded as a death.
+   */
   attemptInFlight: boolean;
   /**
    * `false` in private mode or with storage blocked. **Read `pristine` against this**: without storage
