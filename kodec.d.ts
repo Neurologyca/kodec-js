@@ -26,13 +26,21 @@ export const FRAME_SIZE: 10240;
 export const STT_WORKER_SRC: string;
 
 /**
- * Median luminance of the face crop, and the gamma it would call for. The decision to actually correct
- * is taken by `#applyGammaIfNeeded` using the PREVIOUS frame's bbox.
+ * The gamma that would bring the median luma of the face crop to mid-grey (0.1–4.0). An empty crop
+ * gives the gamma of a mid-grey median (128), which never corrects. The decision to actually correct
+ * is taken using the PREVIOUS frame's bbox.
  *
  * @internal Not stable API: it may change or disappear in any release.
  */
-export function gammaForFace(imageData: ImageData, bbox: { originX: number; originY: number;
-                                                           width: number; height: number }):
+export function gammaForFace(imageData: ImageData, bbox: { x: number; y: number; w: number; h: number }): number;
+
+/**
+ * Median luma (0–255, unrounded) of the face crop and the gamma it would call for; `null` when the
+ * crop has no pixels. What feeds {@link FaceLuma}.
+ *
+ * @internal Not stable API: it may change or disappear in any release.
+ */
+export function faceLuma(imageData: ImageData, bbox: { x: number; y: number; w: number; h: number }):
   { median: number; gamma: number } | null;
 
 /**
@@ -1564,11 +1572,34 @@ export type DelegateName = 'CPU' | 'GPU';
  */
 export type CaptureRoute = 'mstp' | 'rvfc' | 'offline';
 
+/**
+ * Luminance of the face, computed on every frame whose PREVIOUS frame had a face. Since 5.1.0.
+ *
+ * It is the median of the BT.601 luma (`0.299 R + 0.587 G + 0.114 B`) over the face crop, taken from
+ * the uncorrected pixels — the same median the adaptive gamma already computes to decide whether to
+ * correct, so exposing it costs nothing. The crop is the PREVIOUS frame's face box over THIS frame's
+ * pixels, which is how the gamma decision works: on the first frame after a face (re)appears there is
+ * no reading, and on the first frame after it leaves there still is one.
+ *
+ * `null` means **no reading**, never "dark". Where "too dark" starts is the consumer's decision:
+ * `corrected` only says what the codec did for MediaPipe's input, not a judgement on capture quality.
+ */
+export interface FaceLuma {
+  /** Median luma of the face crop, 0–255, rounded to 0.1. */
+  median: number;
+  /** The gamma that would bring that median to mid-grey, rounded to 0.01 (0.1–4.0). */
+  gamma: number;
+  /** Whether this frame was gamma-corrected before MediaPipe saw it (`gamma < 0.85`). */
+  corrected: boolean;
+}
+
 /** What {@link Kodec.processFrame} resolves with once the frame's `landmarks` event has fired. */
 export interface OfflineFrameResult {
   /** `originEpochMs + ptsMs`, rounded — the same value as the event's `clientTsMs`. */
   clientTsMs: number;
   faceDetected: boolean;
+  /** The same value as the event's `faceLuma`. Since 5.1.0. */
+  faceLuma: FaceLuma | null;
 }
 
 /**
@@ -1748,7 +1779,8 @@ export interface KodecPacket {
   seq: number;
   /** Unix timestamp in seconds. */
   t: number;
-  face: { detected: boolean; n_landmarks: number; pose: EulerAngles | null };
+  /** `luma` is the same value as the `landmarks` event's `faceLuma` (since 5.1.0). */
+  face: { detected: boolean; n_landmarks: number; pose: EulerAngles | null; luma: FaceLuma | null };
   /** Green-channel cardiac signal. `r` and `b` are always 0. */
   rppg: { r: number; g: number; b: number };
   rppg_regions: RppgRegions;
@@ -2104,6 +2136,8 @@ export interface LandmarksEvent {
    * `mouthSmileRight` are 44 / 45. Not ARKit's order. Empty when `landmarks` is.
    */
   blendshapes: number[];
+  /** Luminance of the face, or `null` when there is no reading — never "dark". See {@link FaceLuma}. Since 5.1.0. */
+  faceLuma: FaceLuma | null;
   meta: FeatureMeta;
 }
 
@@ -2993,7 +3027,7 @@ export class Kodec extends EventTarget {
    * Process ONE frame of a recorded video. Only after {@link startOffline}.
    *
    * Resolves **after** this frame's `packet` and `landmarks` events have fired, with
-   * `{ clientTsMs, faceDetected }`; or with `null` when no event was emitted for the frame — in
+   * `{ clientTsMs, faceDetected, faceLuma }`; or with `null` when no event was emitted for the frame — in
    * practice because MediaPipe rejected it, which also emits `frame-dropped`. A frame with no face
    * still emits `landmarks`, with empty arrays.
    *

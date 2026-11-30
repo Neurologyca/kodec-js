@@ -324,6 +324,7 @@ kodec.addEventListener('landmarks', (e) => {
 | `clientTsMs` | `number` | Epoch ms del fotograma del que salieron |
 | `landmarks` | `[x, y, z][]` | 478 landmarks faciales cuando se detecta una cara; `[]` (y `blendshapes: []`) cuando no — nunca otro número. **Lee [Cómo leer `z`](#️-cómo-leer-z--equivocarse-aquí-sale-caro) antes de dárselos a un modelo** |
 | `blendshapes` | `number[]` | Los 52 coeficientes en el orden de MediaPipe (`_neutral` en el 0, sin `tongueOut` — no es el orden de ARKit; ver SIGNALS.es.md §2) |
+| `faceLuma` | `object \| null` | `{ median, gamma, corrected }` — la mediana de la luma (BT.601, 0–255) del recorte de la cara, sin corregir; la gamma que pediría; si este fotograma se corrigió. **`null` significa sin lectura** (sin cara en el fotograma anterior), nunca «oscuro». Se mide en el recuadro de la cara del fotograma anterior, así que el primer fotograma tras aparecer la cara es `null` y el primero tras irse no. Dónde empieza «demasiado oscuro» lo decides tú (5.1.0) |
 | `meta` | `object` | Cómo interpretar lo anterior — abajo |
 
 **Campos de `meta`.** Este bloque existe para que un desajuste entre cómo se extrajeron las
@@ -354,6 +355,7 @@ características para entrenar, **guarda este bloque junto a ellas**.
 | `t` | `number` | Marca de tiempo Unix (segundos) |
 | `face.detected` | `boolean` | Cara detectada en este frame |
 | `face.pose` | `object \| null` | `{ pitch, yaw, roll }` en radianes |
+| `face.luma` | `object \| null` | El mismo valor que `faceLuma` del evento `landmarks` (5.1.0) |
 | `rppg` | `object` | `{ r, g, b }` — señal cardíaca del canal verde; R y B valen siempre 0 |
 | `rppg_regions` | `object` | `{ forehead, left_cheek, right_cheek, nose, chin }` — la misma señal del canal verde por región de la cara |
 | `gamma` | `object` | `{ applied, val }` — si se aplicó la corrección γ y el valor de γ usado |
@@ -752,7 +754,7 @@ kodec.addEventListener('landmarks', (e) => lote.push(e.detail));
 await kodec.startOffline({ originEpochMs: inicioDeLaGrabacionEpochMs });
 for await (const frame of fotogramasDecodificados()) {     // VideoFrame de un VideoDecoder
   const ptsMs = (frame.timestamp - primerTimestamp) / 1000; // posición en la grabación, ms
-  const r = await kodec.processFrame(frame, ptsMs);         // { clientTsMs, faceDetected } | null
+  const r = await kodec.processFrame(frame, ptsMs);         // { clientTsMs, faceDetected, faceLuma } | null
   frame.close();                                            // lo cierras TÚ — Kodec nunca lo hace
 }
 kodec.stop();
@@ -788,10 +790,10 @@ Procesa UN fotograma. `frame` es un `VideoFrame` (dimensiones de `displayWidth`/
 `ImageBitmap` (`width`/`height`).
 
 - **Resuelve DESPUÉS de que hayan salido los eventos `packet` y `landmarks` de este fotograma**, con
-  `{ clientTsMs, faceDetected }`. Esa es la contrapresión: cuando la promesa resuelve el fotograma está
+  `{ clientTsMs, faceDetected, faceLuma }`. Esa es la contrapresión: cuando la promesa resuelve el fotograma está
   emitido entero, así que cerrar un paso justo después del último fotograma no puede adelantarse a él.
 - **Un fotograma sin cara también emite `landmarks`**, con los arrays `landmarks` y `blendshapes` vacíos,
-  y resuelve `{ clientTsMs, faceDetected: false }`.
+  y resuelve con `faceDetected: false`.
 - **Resuelve `null` cuando no salió ningún evento del fotograma** — en la práctica porque MediaPipe
   lo rechazó, que además emite `frame-dropped`.
 - **No es reentrante: espera cada llamada.** Llamar a `processFrame()` desde dentro de un oyente de

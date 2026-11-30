@@ -4,6 +4,25 @@ All notable changes to `@neurologyca/kodec` are documented here. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/).
 
+## [5.1.0] - 2026-11-30
+
+### Added
+
+- **`faceLuma`: the luminance of the face, per frame.** The `landmarks` event carries
+  `faceLuma: { median, gamma, corrected } | null` at its root, `packet.face.luma` carries the same value,
+  and so does what `processFrame()` resolves with. `median` is the median BT.601 luma (0–255) of the face
+  crop before any correction, `gamma` the gamma it would call for, and `corrected` whether the frame was
+  gamma-corrected before MediaPipe saw it. It is the median the adaptive gamma already computed to decide,
+  so it adds no per-frame cost. `null` means there is no reading — no face in the previous frame — never "dark".
+  Nothing changes in the KPN frame.
+
+### Fixed
+
+- **The type of the internal `gammaForFace()` described a function that does not exist.** `kodec.d.ts`
+  declared a `{ originX, originY, width, height }` box and a `{ median, gamma } | null` result; the code
+  takes `{ x, y, w, h }` and returns the gamma as a number. The declaration now matches the code, and the
+  median with the gamma is the new internal `faceLuma()`.
+
 ## [5.0.2] - 2026-11-27
 
 ### Fixed

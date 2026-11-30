@@ -315,6 +315,7 @@ kodec.addEventListener('landmarks', (e) => {
 | `clientTsMs` | `number` | Epoch ms of the frame these came from |
 | `landmarks` | `[x, y, z][]` | 478 face landmarks when a face is detected; `[]` (and `blendshapes: []`) when none is — never another count. **Read [How to read `z`](#️-how-to-read-z--this-one-is-expensive-to-get-wrong) before feeding these to a model** |
 | `blendshapes` | `number[]` | The 52 coefficients in MediaPipe's order (`_neutral` at 0, no `tongueOut` — not ARKit's order; see SIGNALS.md §2) |
+| `faceLuma` | `object \| null` | `{ median, gamma, corrected }` — the median luma (BT.601, 0–255) of the face crop, uncorrected; the gamma it would call for; whether this frame was gamma-corrected. **`null` means no reading** (no face in the previous frame), never "dark". Computed over the previous frame's face box, so the first frame after a face appears is `null` and the first one after it leaves is not. Where "too dark" starts is yours to decide (5.1.0) |
 | `meta` | `object` | How to interpret the above — below |
 
 **`meta` fields.** This block exists so that a mismatch between how features were extracted and
@@ -345,6 +346,7 @@ persist features for training, **persist this block alongside them**.
 | `t` | `number` | Unix timestamp (seconds) |
 | `face.detected` | `boolean` | Face present this frame |
 | `face.pose` | `object \| null` | `{ pitch, yaw, roll }` in radians |
+| `face.luma` | `object \| null` | The same value as the `landmarks` event's `faceLuma` (5.1.0) |
 | `rppg` | `object` | `{ r, g, b }` — green-channel cardiac signal; R and B are always 0 |
 | `rppg_regions` | `object` | `{ forehead, left_cheek, right_cheek, nose, chin }` — the same green-channel signal per face region |
 | `gamma` | `object` | `{ applied, val }` — whether γ correction was applied and the γ value used |
@@ -740,7 +742,7 @@ kodec.addEventListener('landmarks', (e) => batch.push(e.detail));
 await kodec.startOffline({ originEpochMs: recordingStartedAtEpochMs });
 for await (const frame of decodedVideoFrames()) {          // VideoFrame from a VideoDecoder
   const ptsMs = (frame.timestamp - firstTimestamp) / 1000;  // position in the recording, ms
-  const r = await kodec.processFrame(frame, ptsMs);         // { clientTsMs, faceDetected } | null
+  const r = await kodec.processFrame(frame, ptsMs);         // { clientTsMs, faceDetected, faceLuma } | null
   frame.close();                                            // YOU close it — Kodec never does
 }
 kodec.stop();
@@ -776,10 +778,10 @@ Processes ONE frame. `frame` is a `VideoFrame` (dimensions from `displayWidth`/`
 `ImageBitmap` (`width`/`height`).
 
 - **It resolves AFTER this frame's `packet` and `landmarks` events have fired**, with
-  `{ clientTsMs, faceDetected }`. That is the back-pressure: when the promise resolves, the frame is
+  `{ clientTsMs, faceDetected, faceLuma }`. That is the back-pressure: when the promise resolves, the frame is
   fully emitted, so closing a step right after the last frame cannot race it.
 - **A frame with no face still emits `landmarks`**, with empty `landmarks` and `blendshapes` arrays,
-  and resolves `{ clientTsMs, faceDetected: false }`.
+  and resolves with `faceDetected: false`.
 - **It resolves `null` when no event was emitted for the frame** — in practice because MediaPipe
   rejected it, which also emits `frame-dropped`.
 - **Not reentrant: await each call.** Calling `processFrame()` from inside a `landmarks` or `packet`

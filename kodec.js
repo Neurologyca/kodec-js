@@ -1,5 +1,5 @@
-/*! @neurologyca/kodec 5.0.2 | (c) Neurologyca Technologies Ltd. | SPDX-License-Identifier: LicenseRef-Neurologyca-SDK-1.0 | https://devlab.neurologyca.com/legal/sdk-license/1.0/ */
-export const VERSION = '5.0.2';
+/*! @neurologyca/kodec 5.1.0 | (c) Neurologyca Technologies Ltd. | SPDX-License-Identifier: LicenseRef-Neurologyca-SDK-1.0 | https://devlab.neurologyca.com/legal/sdk-license/1.0/ */
+export const VERSION = '5.1.0';
 
 const VISION_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
 const WASM_URL   = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
@@ -461,7 +461,7 @@ export function _medianInPlace(a, n) {
   return a[k];
 }
 
-export function gammaForFace(imageData, bbox) {
+function _faceLumaMedian(imageData, bbox) {
   const { data, width, height } = imageData;
   const x0 = Math.max(0, Math.round(bbox.x));
   const y0 = Math.max(0, Math.round(bbox.y));
@@ -477,9 +477,21 @@ export function gammaForFace(imageData, bbox) {
       _gammaLumas[k++] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
     }
   }
-  const median = k ? _medianInPlace(_gammaLumas, k) : 128;
-  const safe   = Math.max(10, Math.min(245, median));
+  return k ? _medianInPlace(_gammaLumas, k) : null;
+}
+
+function _gammaFromMedian(median) {
+  const safe = Math.max(10, Math.min(245, median));
   return Math.max(0.1, Math.min(4.0, Math.log(0.5) / Math.log(safe / 255)));
+}
+
+export function faceLuma(imageData, bbox) {
+  const median = _faceLumaMedian(imageData, bbox);
+  return median === null ? null : { median, gamma: _gammaFromMedian(median) };
+}
+
+export function gammaForFace(imageData, bbox) {
+  return _gammaFromMedian(_faceLumaMedian(imageData, bbox) ?? 128);
 }
 
 export function applyGammaLut(imageData, gamma) {
@@ -4379,6 +4391,7 @@ export class Kodec extends EventTarget {
   #correctionCanvas = null;
   #correctionCtx    = null;
   #prevFaceBbox     = null;
+  #lastFaceLuma     = null;
   #lastGamma        = { applied: false, gamma: 0 };
   #costeAcumuladoMs   = 0;
   #historialCoste     = [];
@@ -6340,6 +6353,7 @@ export class Kodec extends EventTarget {
   }
 
   #applyGammaIfNeeded(src, w, h) {
+    this.#lastFaceLuma = null;
     if (!this.#prevFaceBbox) {
       this.#lastGamma = { applied: false, gamma: 0 };
       return null;
@@ -6354,8 +6368,15 @@ export class Kodec extends EventTarget {
       return null;
     }
     const faceData = this.#offscreenCtx.getImageData(bx, by, bw, bh);
-    const raw   = gammaForFace(faceData, { x: 0, y: 0, w: bw, h: bh });
+    const luma  = faceLuma(faceData, { x: 0, y: 0, w: bw, h: bh });
+    if (!luma) {
+      this.#lastGamma = { applied: false, gamma: 0 };
+      return null;
+    }
+    const raw   = luma.gamma;
     const gamma = Math.round(raw * 100) / 100;
+    this.#lastFaceLuma = { median: Math.round(luma.median * 10) / 10, gamma,
+                           corrected: gamma < GAMMA_THRESHOLD };
     if (gamma >= GAMMA_THRESHOLD) {
       this.#lastGamma = { applied: false, gamma: 0 };
       return null;
@@ -6441,6 +6462,7 @@ export class Kodec extends EventTarget {
     const seq   = this.#seq++;
     const tsMs  = ts;
     const audio = this.#audioData;
+    const luma = () => (this.#lastFaceLuma ? { ...this.#lastFaceLuma } : null);
 
     const buf = this._packFrame(seq, tsMs, faceLandmarks, blendshapes, pose, rppg, rppgRegions, audio, hands, handsWorld, handedness, bodyLandmarks, bodyWorld, this.#lastGamma);
     if (!buf) return;
@@ -6453,7 +6475,8 @@ export class Kodec extends EventTarget {
       session: this.#sessionId,
       seq,
       t:     tsMs / 1000,
-      face:  { detected: !!faceLandmarks, n_landmarks: faceLandmarks?.length ?? 0, pose },
+      face:  { detected: !!faceLandmarks, n_landmarks: faceLandmarks?.length ?? 0, pose,
+               luma: luma() },
       rppg:  { r: +rppg.r.toFixed(4), g: +rppg.g.toFixed(4), b: +rppg.b.toFixed(4) },
       rppg_regions: {
         forehead:    +rppgRegions.forehead.toFixed(4),
@@ -6479,6 +6502,7 @@ export class Kodec extends EventTarget {
       clientTsMs:  Math.round(tsMs),
       landmarks:   faceLandmarks ? faceLandmarks.map(lm => [lm.x, lm.y, lm.z]) : [],
       blendshapes: blendshapes?.categories ? blendshapes.categories.map(c => c.score) : [],
+      faceLuma:    luma(),
       meta: {
         wire:         1,
         extractor:    'kodec',
@@ -6493,7 +6517,8 @@ export class Kodec extends EventTarget {
         capture:      this.#captureMode,
       },
     });
-    if (this.#enProcessFrame) this.#salidaFrame = { clientTsMs: Math.round(tsMs), faceDetected: !!faceLandmarks };
+    if (this.#enProcessFrame) this.#salidaFrame = { clientTsMs: Math.round(tsMs), faceDetected: !!faceLandmarks,
+                                                    faceLuma: luma() };
   }
 
   _packFrame(seq, tsMs, faceLandmarks, blendshapes, pose, rppg, rppgRegions, audio, hands, handsWorld, handedness, bodyLandmarks, bodyWorld, gamma, aq = this.#audioProcessing, cq = this.#calidadCapturaCable()) {
